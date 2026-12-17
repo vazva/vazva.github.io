@@ -73,7 +73,8 @@
   #login { margin-top: 18vh; text-align: center; }
   #login h1 { font-size: 28px; margin: 0 0 8px; }
   #login input, #login button { width: 100%; font: inherit; font-size: 16px; padding: 14px; border-radius: 12px; min-height: 50px; }
-  #login input { margin: 18px 0 10px; background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  #login input { margin: 18px 0 10px; background: var(--card); color: var(--text); border: 1px solid var(--line);
+                 text-align: center; font-size: 28px; letter-spacing: .4em; }
   #login button { background: var(--accent); color: #fff; border: 0; font-weight: 600; }
   .error { color: var(--up); min-height: 1.4em; margin-top: 10px; }
 </style>
@@ -83,9 +84,10 @@
 
   <section id="login" class="hidden">
     <h1>⚖️ Peso</h1>
-    <p class="muted">Escribe tu clave de lectura.<br>Se recordará en este móvil.</p>
+    <p class="muted">Escribe tu código de 6 dígitos.<br>Se recordará en este móvil.</p>
     <form id="login-form">
-      <input id="clave" type="password" autocomplete="current-password" placeholder="Clave" required>
+      <input id="clave" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+             autocomplete="one-time-code" placeholder="••••••" required>
       <button type="submit">Entrar</button>
     </form>
     <p id="login-error" class="error"></p>
@@ -180,7 +182,8 @@ async function cargar() {
     pintar();
     $('estado').textContent = DEMO ? 'Datos de ejemplo' : 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
-    if (/clave/i.test(e.message)) { localStorage.removeItem(CLAVE_LS); return mostrarLogin('Clave incorrecta'); }
+    if (/clave/i.test(e.message)) { localStorage.removeItem(CLAVE_LS); return mostrarLogin('Código incorrecto'); }
+    if (/intentos/i.test(e.message)) { localStorage.removeItem(CLAVE_LS); return mostrarLogin(e.message); }
     $('app').classList.remove('hidden');
     $('estado').textContent = '⚠️ No se pudieron cargar los datos: ' + e.message;
   }
