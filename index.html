@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Peso</title>
+<meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Peso">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚖️</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f7fb; --card: #fff; --text: #0f172a; --muted: #64748b; --line: #e5e9f0;
+    --accent: #2563eb; --accent-soft: rgba(37,99,235,.14); --down: #16a34a; --up: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1120; --card: #131c2e; --text: #e5e7eb; --muted: #94a3b8; --line: #1f2a3d;
+      --accent: #60a5fa; --accent-soft: rgba(96,165,250,.18); --down: #4ade80; --up: #f87171;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 24px);
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+
+  /* Cabecera: ultimo peso */
+  .hero { text-align: center; margin: 8px 0 20px; }
+  .hero .peso { font-size: 56px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .hero .peso small { font-size: 22px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .hero .fecha { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .cambio { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 999px;
+            font-size: 15px; font-weight: 600; background: var(--card); border: 1px solid var(--line); }
+  .down { color: var(--down); } .up { color: var(--up); }
+
+  /* Selector de rango */
+  .seg { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border: 1px solid var(--line);
+         border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); background: none; border: 0;
+                border-radius: 9px; padding: 10px 0; min-height: 44px; }
+  .seg button.on { background: var(--accent); color: #fff; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-top: 14px; }
+  .chart-box { position: relative; height: min(46vh, 320px); }
+  .resumen { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 10px; }
+  .resumen div { padding: 6px 0; }
+  .resumen b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .resumen span { font-size: 12px; color: var(--muted); }
+  .vacio { text-align: center; padding: 60px 0; color: var(--muted); }
+
+  /* Ultimas pesadas */
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 22px 4px 6px; }
+  ul { list-style: none; margin: 0; padding: 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+  li { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  li:last-child { border-bottom: 0; }
+  li .d { font-size: 13px; margin-left: 8px; }
+
+  footer { text-align: center; margin-top: 20px; font-size: 13px; }
+  footer button { font: inherit; color: var(--muted); background: none; border: 0; padding: 8px; text-decoration: underline; }
+
+  /* Acceso */
+  #login { margin-top: 18vh; text-align: center; }
+  #login h1 { font-size: 28px; margin: 0 0 8px; }
+  #login input, #login button { width: 100%; font: inherit; font-size: 16px; padding: 14px; border-radius: 12px; min-height: 50px; }
+  #login input { margin: 18px 0 10px; background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  #login button { background: var(--accent); color: #fff; border: 0; font-weight: 600; }
+  .error { color: var(--up); min-height: 1.4em; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+
+  <section id="login" class="hidden">
+    <h1>⚖️ Peso</h1>
+    <p class="muted">Escribe tu clave de lectura.<br>Se recordará en este móvil.</p>
+    <form id="login-form">
+      <input id="clave" type="password" autocomplete="current-password" placeholder="Clave" required>
+      <button type="submit">Entrar</button>
+    </form>
+    <p id="login-error" class="error"></p>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="hero">
+      <div class="peso" id="ultimo">–</div>
+      <div class="fecha" id="ultimo-fecha"></div>
+      <div class="cambio hidden" id="cambio"></div>
+    </div>
+
+    <div class="seg" id="rangos">
+      <button data-dias="7">7D</button>
+      <button data-dias="30" class="on">1M</button>
+      <button data-dias="90">3M</button>
+      <button data-dias="365">1A</button>
+      <button data-dias="0">Todo</button>
+    </div>
+
+    <div class="card">
+      <div class="chart-box" id="chart-box"><canvas id="grafica"></canvas></div>
+      <div class="vacio hidden" id="vacio">Sin pesadas en este periodo</div>
+      <div class="resumen" id="resumen"></div>
+    </div>
+
+    <h2>Últimas pesadas</h2>
+    <ul id="lista"></ul>
+
+    <footer>
+      <span class="muted" id="estado"></span><br>
+      <button id="btn-salir">Cerrar sesión</button>
+    </footer>
+  </section>
+
+</main>
+
+<script>
+// URL del Apps Script (termina en /exec). No es secreta: sin la clave no devuelve datos.
+const URL_WEBAPP = 'https://script.google.com/macros/s/AKfycbyiuUZ1a-0pRzHeqCZk81jr8FWcg65yaXCHEbiDoprRPvNrqofWdSNTm2xXfpwPWNUj1Q/exec';
+const CLAVE_LS = 'peso.clave';
+const DEMO = new URLSearchParams(location.search).has('demo');
+
+const $ = id => document.getElementById(id);
+const nf = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const kg = n => nf.format(n) + ' kg';
+const dif = n => (n > 0 ? '+' : n < 0 ? '−' : '') + nf.format(Math.abs(n)) + ' kg';
+const clase = n => n < 0 ? 'down' : n > 0 ? 'up' : 'muted';
+const cuando = t => {
+  const d = new Date(t), hoy = new Date(), ayer = new Date(Date.now() - 864e5);
+  const hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === hoy.toDateString()) return 'Hoy, ' + hora;
+  if (d.toDateString() === ayer.toDateString()) return 'Ayer, ' + hora;
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: d.getFullYear() === hoy.getFullYear() ? undefined : 'numeric' }) + ', ' + hora;
+};
+
+let pesadas = [];   // [[timestamp, peso], ...] de mas antigua a mas reciente
+let dias = 30;
+let chart;
+
+async function pedirDatos(clave) {
+  if (DEMO) return datosDemo();
+  const r = await fetch(URL_WEBAPP, { method: 'POST', body: JSON.stringify({ accion: 'leer', token: clave }) });
+  if (!r.ok) throw new Error('El servidor respondió ' + r.status);
+  const texto = await r.text();
+  let j;
+  try { j = JSON.parse(texto); }
+  catch { throw new Error('el Apps Script no está actualizado'); }
+  if (!j.ok) throw new Error(j.error || 'error desconocido');
+  return j.datos.sort((a, b) => a[0] - b[0]);
+}
+
+function datosDemo() {
+  const out = []; let p = 78.4;
+  for (let i = 400; i >= 0; i--) {
+    if (Math.random() < 0.35) continue;
+    p += (Math.random() - 0.56) * 0.35;
+    const d = new Date(Date.now() - i * 864e5); d.setHours(7 + Math.random() * 2, Math.random() * 60);
+    out.push([d.getTime(), Math.round(p * 20) / 20]);
+  }
+  return out;
+}
+
+async function cargar() {
+  const clave = localStorage.getItem(CLAVE_LS);
+  if (!clave && !DEMO) return mostrarLogin();
+  $('estado').textContent = 'Cargando…';
+  try {
+    pesadas = await pedirDatos(clave);
+    $('login').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    pintar();
+    $('estado').textContent = DEMO ? 'Datos de ejemplo' : 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    if (/clave/i.test(e.message)) { localStorage.removeItem(CLAVE_LS); return mostrarLogin('Clave incorrecta'); }
+    $('app').classList.remove('hidden');
+    $('estado').textContent = '⚠️ No se pudieron cargar los datos: ' + e.message;
+  }
+}
+
+function mostrarLogin(msg = '') {
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('login-error').textContent = msg;
+}
+
+function pintar() {
+  // Ultimo peso (siempre el mas reciente, sea cual sea el rango)
+  const ult = pesadas[pesadas.length - 1];
+  $('ultimo').innerHTML = ult ? nf.format(ult[1]) + '<small>kg</small>' : '–';
+  $('ultimo-fecha').textContent = ult ? cuando(ult[0]) : 'Todavía no hay pesadas';
+
+  const datos = dias ? pesadas.filter(p => p[0] >= Date.now() - dias * 864e5) : pesadas;
+  const vacio = datos.length === 0;
+  $('vacio').classList.toggle('hidden', !vacio);
+  $('chart-box').classList.toggle('hidden', vacio);
+
+  // Cambio en el periodo
+  if (datos.length > 1) {
+    const c = datos[datos.length - 1][1] - datos[0][1];
+    const txt = { 7: 'en 7 días', 30: 'en 1 mes', 90: 'en 3 meses', 365: 'en 1 año', 0: 'en total' }[dias];
+    $('cambio').innerHTML = `<span class="${clase(c)}">${dif(c)}</span> <span class="muted">${txt}</span>`;
+    $('cambio').classList.remove('hidden');
+  } else {
+    $('cambio').classList.add('hidden');
+  }
+
+  // Min / media / max
+  if (vacio) {
+    $('resumen').innerHTML = '';
+  } else {
+    const ps = datos.map(p => p[1]);
+    const media = ps.reduce((a, b) => a + b, 0) / ps.length;
+    $('resumen').innerHTML =
+      `<div><b>${nf.format(Math.min(...ps))}</b><span>Mínimo</span></div>` +
+      `<div><b>${nf.format(media)}</b><span>Media</span></div>` +
+      `<div><b>${nf.format(Math.max(...ps))}</b><span>Máximo</span></div>`;
+  }
+
+  // Grafica
+  const css = getComputedStyle(document.documentElement);
+  const col = n => css.getPropertyValue(n).trim();
+  if (!chart) {
+    chart = new Chart($('grafica'), {
+      type: 'line',
+      data: { datasets: [{ data: [], borderColor: col('--accent'), backgroundColor: col('--accent-soft'),
+        fill: 'start', tension: 0.3, borderWidth: 2.5, pointRadius: 0, pointHitRadius: 20,
+        pointHoverRadius: 6, pointHoverBackgroundColor: col('--accent') }] },
+      options: {
+        maintainAspectRatio: false,
+        animation: { duration: 300 },
+        interaction: { mode: 'index', intersect: false },
+        layout: { padding: { top: 8, right: 4 } },
+        scales: {
+          x: { type: 'time', time: { displayFormats: { day: 'd MMM', week: 'd MMM', month: 'MMM' } },
+               grid: { display: false }, border: { display: false },
+               ticks: { color: col('--muted'), maxRotation: 0, autoSkipPadding: 24, font: { size: 12 },
+                        callback: v => new Date(v).toLocaleDateString('es-ES', dias === 0 || dias === 365
+                          ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }).replace('.', '') } },
+          y: { position: 'right', grid: { color: col('--line') }, border: { display: false },
+               ticks: { color: col('--muted'), maxTicksLimit: 5, font: { size: 12 }, callback: v => nf.format(v) } },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { displayColors: false, padding: 10, titleFont: { size: 13 }, bodyFont: { size: 16, weight: '600' },
+                     callbacks: { title: c => cuando(c[0].parsed.x), label: c => kg(c.parsed.y) } },
+        },
+      },
+    });
+  }
+  // Con pocos puntos se dibujan los puntos; con muchos, solo la linea
+  chart.data.datasets[0].pointRadius = datos.length <= 31 ? 3 : 0;
+  chart.data.datasets[0].data = datos.map(([x, y]) => ({ x, y }));
+  chart.update();
+
+  // Ultimas 5 pesadas
+  const filas = [];
+  for (let i = pesadas.length - 1; i >= Math.max(0, pesadas.length - 5); i--) {
+    const p = pesadas[i];
+    const d = i > 0 ? p[1] - pesadas[i - 1][1] : null;
+    filas.push(`<li><span class="muted">${cuando(p[0])}</span><span>${kg(p[1])}${d === null ? '' : `<span class="d ${clase(d)}">${dif(d)}</span>`}</span></li>`);
+  }
+  $('lista').innerHTML = filas.join('') || '<li class="muted">Sin pesadas</li>';
+}
+
+$('login-form').addEventListener('submit', e => {
+  e.preventDefault();
+  localStorage.setItem(CLAVE_LS, $('clave').value.trim());
+  $('clave').value = '';
+  $('clave').blur();
+  cargar();
+});
+
+$('rangos').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#rangos button').forEach(x => x.classList.toggle('on', x === b));
+  dias = Number(b.dataset.dias);
+  pintar();
+});
+
+$('btn-salir').addEventListener('click', () => { localStorage.removeItem(CLAVE_LS); mostrarLogin(); });
+
+// Al volver a la app (p. ej. despues de pesarte) se recargan los datos solos
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pesadas.length) cargar(); });
+
+cargar();
+</script>
+</body>
+</html>
