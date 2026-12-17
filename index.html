@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Peso">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚖️</text></svg>">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 <style>
@@ -289,6 +290,15 @@ $('btn-salir').addEventListener('click', () => { localStorage.removeItem(CLAVE_L
 
 // Al volver a la app (p. ej. despues de pesarte) se recargan los datos solos
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pesadas.length) cargar(); });
+
+// Dentro de Telegram: avisar de que la pagina esta lista y ocupar toda la pantalla
+const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;
+if (TG) {
+  TG.ready();
+  TG.expand();
+  // en Telegram la pagina ya tiene su propia barra superior
+  document.body.style.paddingTop = '12px';
+}
 
 cargar();
 </script>
