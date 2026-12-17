@@ -59,7 +59,7 @@
   .resumen span { font-size: 12px; color: var(--muted); }
   .vacio { text-align: center; padding: 60px 0; color: var(--muted); }
 
-  /* Registros */
+  /* Ultimos pesos */
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 22px 4px 6px; }
   ul { list-style: none; margin: 0; padding: 0 4px 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
   li { display: flex; align-items: center; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
@@ -126,13 +126,14 @@
       <div class="resumen" id="resumen"></div>
     </div>
 
-    <h2>Registros</h2>
+    <h2>Últimos pesos</h2>
     <ul id="lista"></ul>
     <button class="mas hidden" id="btn-mas">Ver más</button>
 
     <footer>
       <span class="muted" id="estado"></span><br>
-      <button id="btn-salir">Cerrar sesión</button>
+      <button id="btn-salir">Cerrar sesión</button><br>
+      <span class="muted" style="font-size:11px">v3</span>
     </footer>
   </section>
 
@@ -266,11 +267,17 @@ function aviso(msg) {
 }
 
 async function borrar(t, peso, li) {
-  if (!await confirmar(`¿Borrar el registro de ${cuando(t)} (${kg(peso)})?`)) return;
+  if (!await confirmar(`¿Borrar el peso de ${cuando(t)} (${kg(peso)})?`)) return;
   li.classList.add('borrando');
   try {
-    usarDatos(await llamar({ accion: 'borrar', t, peso }));
-    aviso('Registro borrado');
+    const lista = await llamar({ accion: 'borrar', t, peso });
+    // Si el registro sigue ahi, el Apps Script no ha borrado nada
+    if (lista.some(r => r[0] === t && r[1] === peso)) {
+      usarDatos(lista);
+      throw new Error('No se borró: falta la opción de borrar en el Apps Script');
+    }
+    usarDatos(lista);
+    aviso('Peso borrado');
   } catch (e) {
     li.classList.remove('borrando');
     if (!tratarErrorAcceso(e)) aviso('⚠️ ' + e.message);
@@ -356,11 +363,11 @@ function pintar() {
   const lista = $('lista');
   lista.innerHTML = '';
   const recientes = pesadas.slice(-mostrar).reverse();
-  if (!recientes.length) lista.innerHTML = '<li class="muted">Sin registros</li>';
+  if (!recientes.length) lista.innerHTML = '<li class="muted">Sin pesos</li>';
   for (const [t, p] of recientes) {
     const li = document.createElement('li');
     li.innerHTML = `<span class="cuando">${cuando(t)}</span><span class="kg">${kg(p)}</span>` +
-                   `<button class="papelera" aria-label="Borrar registro">🗑</button>`;
+                   `<button class="papelera" aria-label="Borrar peso" title="Borrar">🗑</button>`;
     li.querySelector('button').addEventListener('click', () => borrar(t, p, li));
     lista.appendChild(li);
   }
