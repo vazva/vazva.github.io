@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Peso</title>
-<meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,14 +15,15 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 <style>
+  /* Estilo monocromo */
   :root {
-    --bg: #f5f7fb; --card: #fff; --text: #0f172a; --muted: #64748b; --line: #e5e9f0;
-    --accent: #2563eb; --accent-soft: rgba(37,99,235,.14); --down: #16a34a; --up: #dc2626;
+    --bg: #fff; --card: #fff; --text: #000; --muted: #9a9a9a; --line: #f0f0f0;
+    --accent: #000; --accent-soft: rgba(0,0,0,0); --down: #000; --up: #000;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0b1120; --card: #131c2e; --text: #e5e7eb; --muted: #94a3b8; --line: #1f2a3d;
-      --accent: #60a5fa; --accent-soft: rgba(96,165,250,.18); --down: #4ade80; --up: #f87171;
+      --bg: #000; --card: #000; --text: #fff; --muted: #777; --line: #1c1c1c;
+      --accent: #fff; --accent-soft: rgba(255,255,255,0); --down: #fff; --up: #fff;
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -89,6 +90,24 @@
            background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px;
            max-width: calc(100% - 32px); opacity: 0; transition: opacity .2s; pointer-events: none; }
   #aviso.show { opacity: 1; }
+
+  /* Ajustes del estilo monocromo */
+body{font-family:"Inter","SF Pro Display",system-ui,sans-serif}
+.hero{text-align:left;margin-left:4px}
+.hero .peso{font-weight:800;font-size:88px;letter-spacing:-.06em}
+.hero .peso small{font-size:18px;font-weight:500}
+.cambio{border:0;padding:0;background:none;font-weight:500}
+.card,ul,.seg{border:0;border-radius:0}
+.card{padding:8px 0}
+.seg{display:flex;gap:18px;padding:0 4px}
+.seg button{flex:0;padding:6px 0;min-height:44px;font-size:14px;color:var(--muted)}
+.seg button.on{background:none;color:var(--text)}
+.resumen{text-align:left;padding:0 4px}
+.resumen b{font-size:18px}
+ul{padding:0 4px}
+li{border-bottom:1px solid var(--line)}
+#login button{color:var(--bg)}
+h2{color:var(--text);letter-spacing:0;text-transform:none;font-size:18px;font-weight:700;margin-top:28px}
 </style>
 </head>
 <body>
@@ -133,7 +152,7 @@
     <footer>
       <span class="muted" id="estado"></span><br>
       <button id="btn-salir">Cerrar sesión</button><br>
-      <span class="muted" style="font-size:11px">v5</span>
+      <span class="muted" style="font-size:11px">v6</span>
     </footer>
   </section>
 
