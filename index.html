@@ -154,7 +154,7 @@ h2{color:var(--text);letter-spacing:0;text-transform:none;font-size:18px;font-we
     <footer>
       <span class="muted" id="estado"></span><br>
       <button id="btn-salir">Cerrar sesión</button><br>
-      <span class="muted" style="font-size:11px">v8</span>
+      <span class="muted" style="font-size:11px">v9</span>
     </footer>
   </section>
 
@@ -238,15 +238,20 @@ function agruparPorDia(lista) {
   return [...m.values()].sort((a, b) => a.t - b.t).map(g => ({ t: g.t, peso: g.suma / g.n, n: g.n }));
 }
 
-// Media movil centrada: cada punto es la media de los dias a menos de ventana/2 dias
+// Suavizado gaussiano en el tiempo: cada punto es una media ponderada de los dias
+// cercanos (pesan mas cuanto mas cerca). ventana = dias de anchura aproximada.
 function suavizar(datos, ventana) {
   if (!ventana) return datos.map(d => d.peso);
-  const medio = ventana / 2 * 864e5;
-  let a = 0, b = 0, suma = 0;
+  const sigma = ventana / 2 * 864e5, corte = 3 * sigma;
+  let a = 0;
   return datos.map(d => {
-    while (b < datos.length && datos[b].t <= d.t + medio) suma += datos[b++].peso;
-    while (datos[a].t < d.t - medio) suma -= datos[a++].peso;
-    return suma / (b - a);
+    while (datos[a].t < d.t - corte) a++;
+    let suma = 0, pesos = 0;
+    for (let j = a; j < datos.length && datos[j].t <= d.t + corte; j++) {
+      const x = (datos[j].t - d.t) / sigma, w = Math.exp(-x * x / 2);
+      suma += w * datos[j].peso; pesos += w;
+    }
+    return suma / pesos;
   });
 }
 
@@ -357,7 +362,7 @@ function pintar() {
 
   // Grafica: un punto por dia, suavizado con una media movil segun el rango
   // Con pocos dias no se suaviza: la linea pasaria lejos de los pesos reales
-  ventana = datos.length < 8 ? 0 : { 7: 0, 30: 3, 90: 7, 365: 15, 0: 45 }[dias];
+  ventana = datos.length < 8 ? 0 : { 7: 0, 30: 3, 90: 7, 365: 15, 0: 90 }[dias];
   soloAnios = datos.length > 1 && datos[datos.length - 1].t - datos[0].t > 2 * 365 * 864e5;
   const css = getComputedStyle(document.documentElement);
   const col = n => css.getPropertyValue(n).trim();
