@@ -133,7 +133,7 @@
     <footer>
       <span class="muted" id="estado"></span><br>
       <button id="btn-salir">Cerrar sesión</button><br>
-      <span class="muted" style="font-size:11px">v3</span>
+      <span class="muted" style="font-size:11px">v4</span>
     </footer>
   </section>
 
@@ -166,6 +166,8 @@ let porDia = [];    // un punto por dia: [{ t (mediodia), peso (media), n }]
 let dias = 30;
 let mostrar = 10;
 let chart;
+let ventana = 0;      // dias de la media movil de la grafica (0 = sin suavizar)
+let soloAnios = false;
 
 // ---------- Servidor ----------
 async function llamar(datos) {
@@ -213,6 +215,18 @@ function agruparPorDia(lista) {
     m.set(k, g);
   }
   return [...m.values()].sort((a, b) => a.t - b.t).map(g => ({ t: g.t, peso: g.suma / g.n, n: g.n }));
+}
+
+// Media movil centrada: cada punto es la media de los dias a menos de ventana/2 dias
+function suavizar(datos, ventana) {
+  if (!ventana) return datos.map(d => d.peso);
+  const medio = ventana / 2 * 864e5;
+  let a = 0, b = 0, suma = 0;
+  return datos.map(d => {
+    while (b < datos.length && datos[b].t <= d.t + medio) suma += datos[b++].peso;
+    while (datos[a].t < d.t - medio) suma -= datos[a++].peso;
+    return suma / (b - a);
+  });
 }
 
 function usarDatos(lista) {
@@ -309,54 +323,66 @@ function pintar() {
     $('cambio').classList.add('hidden');
   }
 
-  // Min / media / max (de las medias diarias)
+  // Minimo / maximo del periodo (de las medias diarias) y peso actual
   if (vacio) {
     $('resumen').innerHTML = '';
   } else {
     const ps = datos.map(d => d.peso);
-    const media = ps.reduce((a, b) => a + b, 0) / ps.length;
     $('resumen').innerHTML =
       `<div><b>${nf.format(Math.min(...ps))}</b><span>Mínimo</span></div>` +
-      `<div><b>${nf.format(media)}</b><span>Media</span></div>` +
-      `<div><b>${nf.format(Math.max(...ps))}</b><span>Máximo</span></div>`;
+      `<div><b>${nf.format(Math.max(...ps))}</b><span>Máximo</span></div>` +
+      `<div><b>${nf.format(ultDia.peso)}</b><span>Actual</span></div>`;
   }
 
-  // Grafica: un punto por dia
+  // Grafica: un punto por dia, suavizado con una media movil segun el rango
+  // Con pocos dias no se suaviza: la linea pasaria lejos de los pesos reales
+  ventana = datos.length < 8 ? 0 : { 7: 0, 30: 3, 90: 7, 365: 15, 0: 45 }[dias];
+  soloAnios = datos.length > 1 && datos[datos.length - 1].t - datos[0].t > 2 * 365 * 864e5;
   const css = getComputedStyle(document.documentElement);
   const col = n => css.getPropertyValue(n).trim();
   if (!chart) {
     chart = new Chart($('grafica'), {
       type: 'line',
-      data: { datasets: [{ data: [], borderColor: col('--accent'), backgroundColor: col('--accent-soft'),
-        fill: 'start', tension: 0.3, borderWidth: 2.5, pointRadius: 0, pointHitRadius: 20,
-        pointHoverRadius: 6, pointHoverBackgroundColor: col('--accent'), pointBackgroundColor: col('--accent') }] },
+      data: { datasets: [
+        // 0: linea de tendencia (media movil)
+        { data: [], borderColor: col('--accent'), backgroundColor: col('--accent-soft'),
+          fill: 'start', cubicInterpolationMode: 'monotone', borderWidth: 2.5, pointRadius: 0, pointHitRadius: 20,
+          pointHoverRadius: 6, pointHoverBackgroundColor: col('--accent'), pointBackgroundColor: col('--accent') },
+        // 1: medias diarias reales, como puntos suaves
+        { data: [], showLine: false, pointRadius: 2, pointHoverRadius: 0, pointHitRadius: 0,
+          pointBackgroundColor: col('--accent-soft'), pointBorderColor: col('--accent-soft') },
+      ] },
       options: {
         maintainAspectRatio: false,
         animation: { duration: 300 },
         interaction: { mode: 'index', intersect: false },
         layout: { padding: { top: 8, right: 4 } },
         scales: {
-          x: { type: 'time', time: { unit: undefined }, grid: { display: false }, border: { display: false },
+          x: { type: 'time', time: { unit: undefined, minUnit: 'day' }, grid: { display: false }, border: { display: false },
                ticks: { color: col('--muted'), maxRotation: 0, autoSkipPadding: 24, font: { size: 12 },
-                        callback: v => new Date(v).toLocaleDateString('es-ES', dias === 0 || dias === 365
-                          ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }).replace('.', '') } },
+                        callback: v => new Date(v).toLocaleDateString('es-ES', soloAnios ? { year: 'numeric' }
+                          : dias === 0 || dias === 365 ? { month: 'short', year: '2-digit' }
+                          : { day: 'numeric', month: 'short' }).replace('.', '') } },
           y: { position: 'right', grid: { color: col('--line') }, border: { display: false },
                ticks: { color: col('--muted'), maxTicksLimit: 5, font: { size: 12 }, callback: v => nf.format(v) } },
         },
         plugins: {
           legend: { display: false },
-          tooltip: { displayColors: false, padding: 10, titleFont: { size: 13 }, bodyFont: { size: 16, weight: '600' },
+          tooltip: { displayColors: false, padding: 10, filter: c => c.datasetIndex === 0, titleFont: { size: 13 }, bodyFont: { size: 16, weight: '600' },
                      callbacks: {
                        title: c => nombreDia(c[0].raw.x),
-                       label: c => kg(c.raw.y),
-                       footer: c => c[0].raw.n > 1 ? 'media de ' + c[0].raw.n + ' pesadas' : '',
+                       label: c => kg(c.raw.real),
+                       footer: c => [c[0].raw.n > 1 ? 'media de ' + c[0].raw.n + ' pesadas' : '',
+                                     ventana ? 'tendencia ' + kg(c[0].raw.y) : ''].filter(Boolean).join('\n'),
                      } },
         },
       },
     });
   }
-  chart.data.datasets[0].pointRadius = datos.length <= 31 ? 3 : 0;
-  chart.data.datasets[0].data = datos.map(d => ({ x: d.t, y: d.peso, n: d.n }));
+  const suave = suavizar(datos, ventana);
+  chart.data.datasets[0].pointRadius = !ventana && datos.length <= 31 ? 3 : 0;
+  chart.data.datasets[0].data = datos.map((d, i) => ({ x: d.t, y: suave[i], real: d.peso, n: d.n }));
+  chart.data.datasets[1].data = ventana ? datos.map(d => ({ x: d.t, y: d.peso })) : [];
   chart.update();
 
   // Registros individuales (los mas recientes primero), con papelera
