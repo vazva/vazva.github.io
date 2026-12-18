@@ -133,7 +133,7 @@
     <footer>
       <span class="muted" id="estado"></span><br>
       <button id="btn-salir">Cerrar sesión</button><br>
-      <span class="muted" style="font-size:11px">v4</span>
+      <span class="muted" style="font-size:11px">v5</span>
     </footer>
   </section>
 
@@ -348,9 +348,6 @@ function pintar() {
         { data: [], borderColor: col('--accent'), backgroundColor: col('--accent-soft'),
           fill: 'start', cubicInterpolationMode: 'monotone', borderWidth: 2.5, pointRadius: 0, pointHitRadius: 20,
           pointHoverRadius: 6, pointHoverBackgroundColor: col('--accent'), pointBackgroundColor: col('--accent') },
-        // 1: medias diarias reales, como puntos suaves
-        { data: [], showLine: false, pointRadius: 2, pointHoverRadius: 0, pointHitRadius: 0,
-          pointBackgroundColor: col('--accent-soft'), pointBorderColor: col('--accent-soft') },
       ] },
       options: {
         maintainAspectRatio: false,
@@ -368,7 +365,7 @@ function pintar() {
         },
         plugins: {
           legend: { display: false },
-          tooltip: { displayColors: false, padding: 10, filter: c => c.datasetIndex === 0, titleFont: { size: 13 }, bodyFont: { size: 16, weight: '600' },
+          tooltip: { displayColors: false, padding: 10, titleFont: { size: 13 }, bodyFont: { size: 16, weight: '600' },
                      callbacks: {
                        title: c => nombreDia(c[0].raw.x),
                        label: c => kg(c.raw.real),
@@ -380,9 +377,8 @@ function pintar() {
     });
   }
   const suave = suavizar(datos, ventana);
-  chart.data.datasets[0].pointRadius = !ventana && datos.length <= 31 ? 3 : 0;
+  chart.data.datasets[0].pointRadius = 0;
   chart.data.datasets[0].data = datos.map((d, i) => ({ x: d.t, y: suave[i], real: d.peso, n: d.n }));
-  chart.data.datasets[1].data = ventana ? datos.map(d => ({ x: d.t, y: d.peso })) : [];
   chart.update();
 
   // Registros individuales (los mas recientes primero), con papelera
