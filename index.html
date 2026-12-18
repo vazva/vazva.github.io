@@ -68,8 +68,10 @@
   li .cuando { flex: 1; color: var(--muted); }
   li .kg { font-weight: 600; }
   li.borrando { opacity: .4; }
-  .papelera { font-size: 18px; background: none; border: 0; width: 44px; height: 44px; border-radius: 10px; color: var(--muted); }
-  .papelera:active { background: var(--accent-soft); }
+  .papelera { display: grid; place-items: center; background: none; border: 0; width: 44px; height: 44px;
+               margin-right: -12px; color: var(--muted); }
+  .papelera svg { width: 12px; height: 12px; }
+  .papelera:active { color: var(--text); }
   .mas { display: block; width: 100%; margin-top: 8px; font: inherit; font-size: 15px; color: var(--accent);
          background: none; border: 0; padding: 12px; }
 
@@ -152,7 +154,7 @@ h2{color:var(--text);letter-spacing:0;text-transform:none;font-size:18px;font-we
     <footer>
       <span class="muted" id="estado"></span><br>
       <button id="btn-salir">Cerrar sesión</button><br>
-      <span class="muted" style="font-size:11px">v7</span>
+      <span class="muted" style="font-size:11px">v8</span>
     </footer>
   </section>
 
@@ -400,7 +402,7 @@ function pintar() {
   chart.data.datasets[0].data = datos.map((d, i) => ({ x: d.t, y: suave[i], real: d.peso, n: d.n }));
   chart.update();
 
-  // Registros individuales (los mas recientes primero), con papelera
+  // Registros individuales (los mas recientes primero), con X para borrar
   const lista = $('lista');
   lista.innerHTML = '';
   const recientes = pesadas.slice(-mostrar).reverse();
@@ -408,7 +410,9 @@ function pintar() {
   for (const [t, p] of recientes) {
     const li = document.createElement('li');
     li.innerHTML = `<span class="cuando">${cuando(t)}</span><span class="kg">${kg(p)}</span>` +
-                   `<button class="papelera" aria-label="Borrar peso" title="Borrar">🗑</button>`;
+                   `<button class="papelera" aria-label="Borrar peso" title="Borrar">` +
+                   `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">` +
+                   `<path d="M1 1l10 10M11 1L1 11"/></svg></button>`;
     li.querySelector('button').addEventListener('click', () => borrar(t, p, li));
     lista.appendChild(li);
   }
