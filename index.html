@@ -78,14 +78,17 @@
   footer { text-align: center; margin-top: 20px; font-size: 13px; }
   footer button { font: inherit; color: var(--muted); background: none; border: 0; padding: 8px; text-decoration: underline; }
 
-  /* Acceso */
-  #login { margin-top: 18vh; text-align: center; }
-  #login h1 { font-size: 28px; margin: 0 0 8px; }
-  #login input, #login button { width: 100%; font: inherit; font-size: 16px; padding: 14px; border-radius: 12px; min-height: 50px; }
-  #login input { margin: 18px 0 10px; background: var(--card); color: var(--text); border: 1px solid var(--line);
-                 text-align: center; font-size: 28px; letter-spacing: .4em; }
-  #login button { background: var(--accent); color: #fff; border: 0; font-weight: 600; }
-  .error { color: var(--up); min-height: 1.4em; margin-top: 10px; }
+  /* Ventana para pedir el codigo (solo hace falta para borrar) */
+  #codigo { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; align-items: flex-start;
+            justify-content: center; padding: calc(env(safe-area-inset-top) + 18vh) 24px 0; }
+  #codigo form { width: 100%; max-width: 360px; text-align: center; }
+  #codigo p { margin: 0; font-size: 17px; font-weight: 600; }
+  #codigo input, #codigo button { width: 100%; font: inherit; font-size: 16px; padding: 14px; border-radius: 0; min-height: 50px; }
+  #codigo input { margin: 22px 0 10px; background: none; color: var(--text); border: 0; border-bottom: 1px solid var(--text);
+                  text-align: center; font-size: 28px; letter-spacing: .4em; outline: none; }
+  #codigo .ok { background: var(--text); color: var(--bg); border: 0; font-weight: 600; }
+  #codigo .cancelar { background: none; color: var(--muted); border: 0; }
+  .error { color: var(--up); min-height: 1.4em; margin: 6px 0 14px; font-size: 14px; }
 
   /* Aviso flotante */
   #aviso { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translateX(-50%);
@@ -108,23 +111,11 @@ body{font-family:"Inter","SF Pro Display",system-ui,sans-serif}
 .resumen b{font-size:18px}
 ul{padding:0 4px}
 li{border-bottom:1px solid var(--line)}
-#login button{color:var(--bg)}
 h2{color:var(--text);letter-spacing:0;text-transform:none;font-size:18px;font-weight:700;margin-top:28px}
 </style>
 </head>
 <body>
 <main>
-
-  <section id="login" class="hidden">
-    <h1>⚖️ Peso</h1>
-    <p class="muted">Escribe tu código de 6 dígitos.<br>Se recordará en este móvil.</p>
-    <form id="login-form">
-      <input id="clave" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
-             autocomplete="one-time-code" placeholder="••••••" required>
-      <button type="submit">Entrar</button>
-    </form>
-    <p id="login-error" class="error"></p>
-  </section>
 
   <section id="app" class="hidden">
     <div class="hero">
@@ -153,16 +144,27 @@ h2{color:var(--text);letter-spacing:0;text-transform:none;font-size:18px;font-we
 
     <footer>
       <span class="muted" id="estado"></span><br>
-      <button id="btn-salir">Cerrar sesión</button><br>
-      <span class="muted" style="font-size:11px">v9</span>
+      <button id="btn-salir" class="hidden">Olvidar código</button><br>
+      <span class="muted" style="font-size:11px">v10</span>
     </footer>
   </section>
 
 </main>
 <div id="aviso"></div>
 
+<div id="codigo" class="hidden">
+  <form id="codigo-form">
+    <p id="codigo-titulo">Código para borrar</p>
+    <input id="clave" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+           autocomplete="one-time-code" placeholder="••••••" required>
+    <div id="codigo-error" class="error"></div>
+    <button type="submit" class="ok">Confirmar</button>
+    <button type="button" class="cancelar" id="codigo-cancelar">Cancelar</button>
+  </form>
+</div>
+
 <script>
-// URL del Apps Script (termina en /exec). No es secreta: sin el codigo no devuelve datos.
+// URL del Apps Script (termina en /exec). Leer es libre; borrar exige el codigo.
 const URL_WEBAPP = 'https://script.google.com/macros/s/AKfycbyiuUZ1a-0pRzHeqCZk81jr8FWcg65yaXCHEbiDoprRPvNrqofWdSNTm2xXfpwPWNUj1Q/exec';
 const CLAVE_LS = 'peso.clave';
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -196,7 +198,7 @@ async function llamar(datos) {
   const r = await fetch(URL_WEBAPP, {
     method: 'POST',
     // text/plain evita la peticion previa CORS que Apps Script no admite
-    body: JSON.stringify(Object.assign({ token: localStorage.getItem(CLAVE_LS) }, datos)),
+    body: JSON.stringify(Object.assign({ token: localStorage.getItem(CLAVE_LS) || '' }, datos)),
   });
   if (!r.ok) throw new Error('El servidor respondió ' + r.status);
   const texto = await r.text();
@@ -262,32 +264,44 @@ function usarDatos(lista) {
 }
 
 async function cargar() {
-  if (!localStorage.getItem(CLAVE_LS) && !DEMO) return mostrarLogin();
   $('estado').textContent = 'Cargando…';
+  $('app').classList.remove('hidden');
   try {
-    const lista = await llamar({ accion: 'leer' });
-    $('login').classList.add('hidden');
-    $('app').classList.remove('hidden');
-    usarDatos(lista);
+    usarDatos(await llamar({ accion: 'leer' }));
     $('estado').textContent = DEMO ? 'Datos de ejemplo' : 'Actualizado a las ' + hora(Date.now());
   } catch (e) {
-    if (!tratarErrorAcceso(e)) {
-      $('app').classList.remove('hidden');
-      $('estado').textContent = '⚠️ No se pudieron cargar los datos: ' + e.message;
+    // Si el Apps Script aun pide el codigo para leer, se pide y se reintenta
+    if (esErrorCodigo(e)) {
+      e.yaHabiaCodigo = !!localStorage.getItem(CLAVE_LS);
+      localStorage.removeItem(CLAVE_LS);
+      if (await pedirCodigo('Código para ver los pesos', e)) return cargar();
     }
+    $('estado').textContent = '⚠️ No se pudieron cargar los datos: ' + e.message;
   }
+  actualizarPie();
 }
 
-function tratarErrorAcceso(e) {
-  if (/clave/i.test(e.message)) { localStorage.removeItem(CLAVE_LS); mostrarLogin('Código incorrecto'); return true; }
-  if (/intentos/i.test(e.message)) { localStorage.removeItem(CLAVE_LS); mostrarLogin(e.message); return true; }
-  return false;
+const esErrorCodigo = e => /clave|c[oó]digo|intentos/i.test(e.message);
+
+function actualizarPie() {
+  $('btn-salir').classList.toggle('hidden', !localStorage.getItem(CLAVE_LS));
 }
 
-function mostrarLogin(msg = '') {
-  $('app').classList.add('hidden');
-  $('login').classList.remove('hidden');
-  $('login-error').textContent = msg;
+// Muestra la ventana del codigo; devuelve true si se ha escrito uno (queda guardado en el movil)
+let resolverCodigo;
+function pedirCodigo(titulo, error) {
+  $('codigo-titulo').textContent = titulo;
+  $('codigo-error').textContent = !error ? '' : /intentos/i.test(error.message) ? error.message
+    : error.yaHabiaCodigo ? 'Código incorrecto' : '';
+  $('clave').value = '';
+  $('codigo').classList.remove('hidden');
+  setTimeout(() => $('clave').focus(), 50);
+  return new Promise(res => { resolverCodigo = res; });
+}
+function cerrarCodigo(ok) {
+  $('codigo').classList.add('hidden');
+  $('clave').blur();
+  if (resolverCodigo) { resolverCodigo(ok); resolverCodigo = null; }
 }
 
 // ---------- Borrar ----------
@@ -308,19 +322,33 @@ function aviso(msg) {
 
 async function borrar(t, peso, li) {
   if (!await confirmar(`¿Borrar el peso de ${cuando(t)} (${kg(peso)})?`)) return;
-  li.classList.add('borrando');
-  try {
-    const lista = await llamar({ accion: 'borrar', t, peso });
-    // Si el registro sigue ahi, el Apps Script no ha borrado nada
-    if (lista.some(r => r[0] === t && r[1] === peso)) {
+  let error;
+  for (;;) {
+    if (!localStorage.getItem(CLAVE_LS) && !DEMO && !await pedirCodigo('Código para borrar', error)) return;
+    li.classList.add('borrando');
+    try {
+      const lista = await llamar({ accion: 'borrar', t, peso });
+      // Si el registro sigue ahi, el Apps Script no ha borrado nada
+      if (lista.some(r => r[0] === t && r[1] === peso)) {
+        usarDatos(lista);
+        throw new Error('No se borró: falta la opción de borrar en el Apps Script');
+      }
       usarDatos(lista);
-      throw new Error('No se borró: falta la opción de borrar en el Apps Script');
+      aviso('Peso borrado');
+    } catch (e) {
+      li.classList.remove('borrando');
+      if (esErrorCodigo(e)) {
+        // Codigo incorrecto: se olvida y se vuelve a pedir
+        localStorage.removeItem(CLAVE_LS);
+        e.yaHabiaCodigo = true;
+        error = e;
+        actualizarPie();
+        continue;
+      }
+      aviso('⚠️ ' + e.message);
     }
-    usarDatos(lista);
-    aviso('Peso borrado');
-  } catch (e) {
-    li.classList.remove('borrando');
-    if (!tratarErrorAcceso(e)) aviso('⚠️ ' + e.message);
+    actualizarPie();
+    return;
   }
 }
 
@@ -425,13 +453,12 @@ function pintar() {
 }
 
 // ---------- Eventos ----------
-$('login-form').addEventListener('submit', e => {
+$('codigo-form').addEventListener('submit', e => {
   e.preventDefault();
   localStorage.setItem(CLAVE_LS, $('clave').value.trim());
-  $('clave').value = '';
-  $('clave').blur();
-  cargar();
+  cerrarCodigo(true);
 });
+$('codigo-cancelar').addEventListener('click', () => cerrarCodigo(false));
 
 $('rangos').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -441,7 +468,7 @@ $('rangos').addEventListener('click', e => {
 });
 
 $('btn-mas').addEventListener('click', () => { mostrar += 20; pintar(); });
-$('btn-salir').addEventListener('click', () => { localStorage.removeItem(CLAVE_LS); mostrarLogin(); });
+$('btn-salir').addEventListener('click', () => { localStorage.removeItem(CLAVE_LS); actualizarPie(); aviso('Código olvidado en este móvil'); });
 
 // Al volver a la app (p. ej. despues de pesarte) se recargan los datos solos
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pesadas.length) cargar(); });
