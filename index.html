@@ -112,40 +112,84 @@ body{font-family:"Inter","SF Pro Display",system-ui,sans-serif}
 ul{padding:0 4px}
 li{border-bottom:1px solid var(--line)}
 h2{color:var(--text);letter-spacing:0;text-transform:none;font-size:18px;font-weight:700;margin-top:28px}
+
+/* Cabecera en fila: peso a la izquierda, boton de historial a la derecha */
+.hero-fila{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.redondo{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;padding:0;cursor:pointer;
+  background:none;color:var(--text);border:1.5px solid var(--text);transition:background .3s,color .3s,transform .15s}
+.redondo svg{width:26px;height:26px;transition:transform .6s cubic-bezier(.65,0,.35,1)}
+.redondo:active{transform:scale(.92)}
+.redondo[aria-expanded="true"]{background:var(--text);color:var(--bg)}
+.redondo[aria-expanded="true"] svg{transform:rotate(-360deg)}
+.redondo:focus-visible,.seg button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+
+/* Selector de rango: una raya que se desliza bajo el rango elegido */
+.seg{position:relative}
+.seg .marca{position:absolute;bottom:4px;height:2px;background:var(--text);border-radius:2px;
+  transition:left .4s cubic-bezier(.65,0,.35,1),width .4s cubic-bezier(.65,0,.35,1)}
+.seg button{transition:color .3s}
+
+/* Historial plegable */
+.plegable{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .5s cubic-bezier(.65,0,.35,1),opacity .4s}
+.plegable.abierto{grid-template-rows:1fr;opacity:1}
+.plegable>div{overflow:hidden;min-height:0}
+li.entra{animation:entra .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes entra{from{opacity:0;transform:translateY(10px)}}
+li{transition:opacity .25s}
+li.sale{animation:sale .3s ease-in forwards}
+@keyframes sale{to{opacity:0;transform:translateX(30px);min-height:0;height:0;border-width:0}}
+
+/* Entrada de la pagina, una sola vez */
+.aparece{animation:aparece .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes aparece{from{opacity:0;transform:translateY(12px)}}
+.vacio{animation:aparece .4s both}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition-duration:1ms!important}}
 </style>
 </head>
 <body>
 <main>
 
   <section id="app" class="hidden">
-    <div class="hero">
-      <div class="peso" id="ultimo">–</div>
+    <div class="hero aparece">
+      <div class="hero-fila">
+        <div class="peso" id="ultimo">–</div>
+        <button class="redondo" id="btn-historial" aria-expanded="false" aria-controls="historial" aria-label="Últimos pesos" title="Últimos pesos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.6 15.4A8 8 0 1 0 5.5 7.3"/><path d="M4.4 3.6l1.1 3.9 3.9-1.1"/><path d="M12 7.5V12h3.6"/>
+          </svg>
+        </button>
+      </div>
       <div class="fecha" id="ultimo-fecha"></div>
       <div class="cambio hidden" id="cambio"></div>
     </div>
 
-    <div class="seg" id="rangos">
+    <div class="seg aparece" id="rangos" style="animation-delay:.08s">
       <button data-dias="7">7D</button>
       <button data-dias="30" class="on">1M</button>
       <button data-dias="90">3M</button>
       <button data-dias="365">1A</button>
       <button data-dias="0">Todo</button>
+      <span class="marca" id="marca" aria-hidden="true"></span>
     </div>
 
-    <div class="card">
+    <div class="card aparece" style="animation-delay:.16s">
       <div class="chart-box" id="chart-box"><canvas id="grafica"></canvas></div>
       <div class="vacio hidden" id="vacio">Sin pesadas en este periodo</div>
       <div class="resumen" id="resumen"></div>
     </div>
 
-    <h2>Últimos pesos</h2>
-    <ul id="lista"></ul>
-    <button class="mas hidden" id="btn-mas">Ver más</button>
+    <section class="plegable" id="historial" aria-hidden="true">
+      <div>
+        <h2>Últimos pesos</h2>
+        <ul id="lista"></ul>
+        <button class="mas hidden" id="btn-mas">Ver más</button>
+      </div>
+    </section>
 
     <footer>
       <span class="muted" id="estado"></span><br>
       <button id="btn-salir" class="hidden">Olvidar código</button><br>
-      <span class="muted" style="font-size:11px">v10</span>
+      <span class="muted" style="font-size:11px">v11</span>
     </footer>
   </section>
 
@@ -191,6 +235,74 @@ let mostrar = 10;
 let chart;
 let ventana = 0;      // dias de la media movil de la grafica (0 = sin suavizar)
 let soloAnios = false;
+
+// ---------- Animaciones ----------
+const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const suaveSalida = x => 1 - Math.pow(1 - x, 4);
+const suaveAmbos = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+// Cuenta un numero desde "desde" hasta "hasta" escribiendolo con pinta(valor)
+const contadores = new WeakMap();
+function contar(el, desde, hasta, ms, pinta) {
+  cancelAnimationFrame(contadores.get(el));
+  if (QUIETO || desde === hasta) { pinta(hasta); return; }
+  const t0 = performance.now();
+  const paso = ahora => {
+    const x = Math.min(1, (ahora - t0) / ms);
+    pinta(desde + (hasta - desde) * suaveSalida(x));
+    if (x < 1) contadores.set(el, requestAnimationFrame(paso));
+  };
+  contadores.set(el, requestAnimationFrame(paso));
+  // Si el navegador congela las animaciones, el valor final aparece igualmente
+  clearTimeout(el._fin);
+  el._fin = setTimeout(() => { cancelAnimationFrame(contadores.get(el)); pinta(hasta); }, ms + 400);
+}
+const previo = { hero: 0, min: null, max: null, act: null, cambio: null };
+
+// La grafica se dibuja de izquierda a derecha recortando lo que aun no ha "salido"
+let progreso = 1, revelando;
+const revelar = {
+  id: 'revelar',
+  beforeDatasetsDraw(c) {
+    if (progreso >= 1) return;
+    const a = c.chartArea;
+    c.ctx.save(); c.ctx.beginPath();
+    c.ctx.rect(0, 0, a.left + (a.right - a.left) * progreso, c.height); c.ctx.clip();
+  },
+  afterDatasetsDraw(c) {
+    if (progreso >= 1) return;
+    c.ctx.restore();
+    // punto que va "dibujando" la linea
+    const pts = c.getDatasetMeta(0).data, x = c.chartArea.left + (c.chartArea.right - c.chartArea.left) * progreso;
+    let i = pts.findIndex(p => p.x >= x);
+    if (i < 1) return;
+    const p0 = pts[i - 1], p1 = pts[i], k = (x - p0.x) / ((p1.x - p0.x) || 1);
+    c.ctx.save(); c.ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text');
+    c.ctx.beginPath(); c.ctx.arc(x, p0.y + (p1.y - p0.y) * k, 4, 0, 7); c.ctx.fill(); c.ctx.restore();
+  },
+};
+function dibujarGrafica() {
+  cancelAnimationFrame(revelando);
+  if (QUIETO) { progreso = 1; chart.draw(); return; }
+  const t0 = performance.now(), ms = 1100;
+  const paso = ahora => {
+    progreso = Math.min(1, (ahora - t0) / ms);
+    progreso = progreso < 1 ? suaveAmbos(progreso) : 1;
+    chart.draw();
+    if (progreso < 1) revelando = requestAnimationFrame(paso);
+  };
+  progreso = 0; chart.draw();
+  revelando = requestAnimationFrame(paso);
+  clearTimeout(dibujarGrafica.fin);
+  dibujarGrafica.fin = setTimeout(() => { cancelAnimationFrame(revelando); progreso = 1; chart.draw(); }, ms + 500);
+}
+
+// Raya bajo el rango elegido
+function moverMarca() {
+  const b = document.querySelector('#rangos button.on'), m = $('marca');
+  if (!b) return;
+  m.style.left = b.offsetLeft + 'px'; m.style.width = b.offsetWidth + 'px';
+}
 
 // ---------- Servidor ----------
 async function llamar(datos) {
@@ -257,17 +369,20 @@ function suavizar(datos, ventana) {
   });
 }
 
-function usarDatos(lista) {
+function usarDatos(lista, animarGrafica = true) {
+  const antes = JSON.stringify(pesadas);
   pesadas = lista;
   porDia = agruparPorDia(lista);
-  pintar();
+  // Al recargar en segundo plano solo se vuelve a dibujar si han cambiado los pesos
+  pintar(animarGrafica || antes !== JSON.stringify(lista));
 }
 
 async function cargar() {
   $('estado').textContent = 'Cargando…';
   $('app').classList.remove('hidden');
+  moverMarca();
   try {
-    usarDatos(await llamar({ accion: 'leer' }));
+    usarDatos(await llamar({ accion: 'leer' }), !pesadas.length);
     $('estado').textContent = DEMO ? 'Datos de ejemplo' : 'Actualizado a las ' + hora(Date.now());
   } catch (e) {
     // Si el Apps Script aun pide el codigo para leer, se pide y se reintenta
@@ -333,6 +448,8 @@ async function borrar(t, peso, li) {
         usarDatos(lista);
         throw new Error('No se borró: falta la opción de borrar en el Apps Script');
       }
+      li.classList.remove('borrando'); li.classList.add('sale');
+      await new Promise(r => setTimeout(r, QUIETO ? 0 : 300));
       usarDatos(lista);
       aviso('Peso borrado');
     } catch (e) {
@@ -353,10 +470,14 @@ async function borrar(t, peso, li) {
 }
 
 // ---------- Pintar ----------
-function pintar() {
-  // Cabecera: media del ultimo dia con pesadas
+function pintar(animarGrafica = true) {
+  // Cabecera: media del ultimo dia con pesadas; el numero sube contando hasta el peso
   const ultDia = porDia[porDia.length - 1];
-  $('ultimo').innerHTML = ultDia ? nf.format(ultDia.peso) + '<small>kg</small>' : '–';
+  if (ultDia) {
+    contar($('ultimo'), previo.hero, ultDia.peso, previo.hero ? 600 : 1400,
+           v => { $('ultimo').innerHTML = nf.format(v) + '<small>kg</small>'; });
+    previo.hero = ultDia.peso;
+  } else $('ultimo').innerHTML = '–';
   $('ultimo-fecha').textContent = !ultDia ? 'Todavía no hay pesadas'
     : ultDia.n > 1 ? nombreDia(ultDia.t) + ' · media de ' + ultDia.n + ' pesadas'
     : cuando(pesadas[pesadas.length - 1][0]);
@@ -371,21 +492,29 @@ function pintar() {
   if (datos.length > 1) {
     const c = datos[datos.length - 1].peso - datos[0].peso;
     const txt = { 7: 'en 7 días', 30: 'en 1 mes', 90: 'en 3 meses', 365: 'en 1 año', 0: 'en total' }[dias];
-    $('cambio').innerHTML = `<span class="${clase(c)}">${dif(c)}</span> <span class="muted">${txt}</span>`;
     $('cambio').classList.remove('hidden');
+    contar($('cambio'), previo.cambio ?? 0, c, 700,
+           v => { $('cambio').innerHTML = `<span class="${clase(c)}">${dif(v)}</span> <span class="muted">${txt}</span>`; });
+    previo.cambio = c;
   } else {
     $('cambio').classList.add('hidden');
+    previo.cambio = null;
   }
 
-  // Minimo / maximo del periodo (de las medias diarias) y peso actual
+  // Minimo / maximo del periodo (de las medias diarias) y peso actual, contando desde el valor anterior
   if (vacio) {
     $('resumen').innerHTML = '';
+    previo.min = previo.max = previo.act = null;
   } else {
     const ps = datos.map(d => d.peso);
-    $('resumen').innerHTML =
-      `<div><b>${nf.format(Math.min(...ps))}</b><span>Mínimo</span></div>` +
-      `<div><b>${nf.format(Math.max(...ps))}</b><span>Máximo</span></div>` +
-      `<div><b>${nf.format(ultDia.peso)}</b><span>Actual</span></div>`;
+    const vals = { min: Math.min(...ps), max: Math.max(...ps), act: ultDia.peso };
+    if (!$('r-min')) $('resumen').innerHTML =
+      `<div><b id="r-min"></b><span>Mínimo</span></div><div><b id="r-max"></b><span>Máximo</span></div><div><b id="r-act"></b><span>Actual</span></div>`;
+    for (const k of ['min', 'max', 'act']) {
+      const el = $('r-' + k);
+      contar(el, previo[k] ?? vals[k] - 2, vals[k], 700, v => { el.textContent = nf.format(v); });
+      previo[k] = vals[k];
+    }
   }
 
   // Grafica: un punto por dia, suavizado con una media movil segun el rango
@@ -405,7 +534,7 @@ function pintar() {
       ] },
       options: {
         maintainAspectRatio: false,
-        animation: { duration: 300 },
+        animation: false,
         interaction: { mode: 'index', intersect: false },
         layout: { padding: { top: 8, right: 4 } },
         scales: {
@@ -428,20 +557,24 @@ function pintar() {
                      } },
         },
       },
+      plugins: [revelar],
     });
   }
   const suave = suavizar(datos, ventana);
   chart.data.datasets[0].pointRadius = 0;
   chart.data.datasets[0].data = datos.map((d, i) => ({ x: d.t, y: suave[i], real: d.peso, n: d.n }));
-  chart.update();
+  if (animarGrafica && !vacio) { progreso = 0; chart.update('none'); dibujarGrafica(); }
+  else chart.update('none');
 
   // Registros individuales (los mas recientes primero), con X para borrar
   const lista = $('lista');
   lista.innerHTML = '';
   const recientes = pesadas.slice(-mostrar).reverse();
   if (!recientes.length) lista.innerHTML = '<li class="muted">Sin pesos</li>';
-  for (const [t, p] of recientes) {
+  for (const [i, [t, p]] of recientes.entries()) {
     const li = document.createElement('li');
+    // Los registros nuevos (al abrir o con "Ver más") entran en cascada
+    if (abierto && i >= yaVistos) { li.classList.add('entra'); li.style.animationDelay = Math.min(i - yaVistos, 12) * 35 + 'ms'; }
     li.innerHTML = `<span class="cuando">${cuando(t)}</span><span class="kg">${kg(p)}</span>` +
                    `<button class="papelera" aria-label="Borrar peso" title="Borrar">` +
                    `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">` +
@@ -450,7 +583,38 @@ function pintar() {
     lista.appendChild(li);
   }
   $('btn-mas').classList.toggle('hidden', pesadas.length <= mostrar);
+  if (abierto) yaVistos = recientes.length;
 }
+
+// ---------- Historial plegable ----------
+let abierto = false, yaVistos = 0, desplazando;
+// Desplazamiento propio: sigue al historial mientras se despliega
+function irA(destino, ms = 650) {
+  cancelAnimationFrame(desplazando);
+  const y0 = scrollY, t0 = performance.now();
+  const paso = ahora => {
+    const x = QUIETO ? 1 : Math.min(1, (ahora - t0) / ms);
+    const fin = Math.max(0, Math.min(destino(), document.documentElement.scrollHeight - innerHeight));
+    scrollTo(0, y0 + (fin - y0) * suaveAmbos(x));
+    if (x < 1) desplazando = requestAnimationFrame(paso);
+  };
+  desplazando = requestAnimationFrame(paso);
+}
+function alternarHistorial() {
+  abierto = !abierto;
+  const h = $('historial'), b = $('btn-historial');
+  b.setAttribute('aria-expanded', abierto); h.setAttribute('aria-hidden', !abierto);
+  if (abierto) {
+    yaVistos = 0; pintarLista();
+    h.classList.add('abierto');
+    irA(() => h.getBoundingClientRect().top + scrollY - 12, 750);
+  } else {
+    h.classList.remove('abierto');
+    irA(() => 0, 500);
+  }
+}
+// Vuelve a pintar solo la lista (sin redibujar la grafica ni los contadores)
+function pintarLista() { const g = progreso; pintar(false); progreso = g; }
 
 // ---------- Eventos ----------
 $('codigo-form').addEventListener('submit', e => {
@@ -464,10 +628,16 @@ $('rangos').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#rangos button').forEach(x => x.classList.toggle('on', x === b));
   dias = Number(b.dataset.dias);
+  moverMarca();
   pintar();
 });
 
-$('btn-mas').addEventListener('click', () => { mostrar += 20; pintar(); });
+$('btn-historial').addEventListener('click', alternarHistorial);
+$('btn-mas').addEventListener('click', () => { mostrar += 20; pintarLista(); });
+addEventListener('resize', moverMarca);
+document.fonts && document.fonts.ready.then(moverMarca);
+// La entrada de la pagina se quita pasado un momento: asi nunca se queda a medio aparecer
+setTimeout(() => document.querySelectorAll('.aparece').forEach(e => e.classList.remove('aparece')), 1400);
 $('btn-salir').addEventListener('click', () => { localStorage.removeItem(CLAVE_LS); actualizarPie(); aviso('Código olvidado en este móvil'); });
 
 // Al volver a la app (p. ej. despues de pesarte) se recargan los datos solos
