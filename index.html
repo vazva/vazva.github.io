@@ -117,10 +117,13 @@ h2{color:var(--text);letter-spacing:0;text-transform:none;font-size:18px;font-we
 .hero-fila{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .redondo{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;padding:0;cursor:pointer;
   background:none;color:var(--text);border:1.5px solid var(--text);transition:background .3s,color .3s,transform .15s}
-.redondo svg{width:26px;height:26px;transition:transform .6s cubic-bezier(.65,0,.35,1)}
+.redondo{margin-right:6px}
+.redondo svg{width:26px;height:26px}
+/* Solo gira la flecha; las manecillas se quedan quietas */
+.redondo .flecha{transform-origin:12px 12px;transition:transform .6s cubic-bezier(.65,0,.35,1)}
 .redondo:active{transform:scale(.92)}
 .redondo[aria-expanded="true"]{background:var(--text);color:var(--bg)}
-.redondo[aria-expanded="true"] svg{transform:rotate(-360deg)}
+.redondo[aria-expanded="true"] .flecha{transform:rotate(-360deg)}
 .redondo:focus-visible,.seg button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
 
 /* Selector de rango: una raya que se desliza bajo el rango elegido */
@@ -155,7 +158,7 @@ li.sale{animation:sale .3s ease-in forwards}
         <div class="peso" id="ultimo">–</div>
         <button class="redondo" id="btn-historial" aria-expanded="false" aria-controls="historial" aria-label="Últimos pesos" title="Últimos pesos">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4.6 15.4A8 8 0 1 0 5.5 7.3"/><path d="M4.4 3.6l1.1 3.9 3.9-1.1"/><path d="M12 7.5V12h3.6"/>
+            <g class="flecha"><path d="M4.6 15.4A8 8 0 1 0 5.5 7.3"/><path d="M4.4 3.6l1.1 3.9 3.9-1.1"/></g><path d="M12 7.5V12h3.6"/>
           </svg>
         </button>
       </div>
@@ -189,7 +192,7 @@ li.sale{animation:sale .3s ease-in forwards}
     <footer>
       <span class="muted" id="estado"></span><br>
       <button id="btn-salir" class="hidden">Olvidar código</button><br>
-      <span class="muted" style="font-size:11px">v12</span>
+      <span class="muted" style="font-size:11px">v13</span>
     </footer>
   </section>
 
