@@ -189,7 +189,7 @@ li.sale{animation:sale .3s ease-in forwards}
     <footer>
       <span class="muted" id="estado"></span><br>
       <button id="btn-salir" class="hidden">Olvidar código</button><br>
-      <span class="muted" style="font-size:11px">v11</span>
+      <span class="muted" style="font-size:11px">v12</span>
     </footer>
   </section>
 
@@ -479,7 +479,7 @@ function pintar(animarGrafica = true) {
     previo.hero = ultDia.peso;
   } else $('ultimo').innerHTML = '–';
   $('ultimo-fecha').textContent = !ultDia ? 'Todavía no hay pesadas'
-    : ultDia.n > 1 ? nombreDia(ultDia.t) + ' · media de ' + ultDia.n + ' pesadas'
+    : ultDia.n > 1 ? nombreDia(ultDia.t)
     : cuando(pesadas[pesadas.length - 1][0]);
 
   const desde = new Date(); desde.setHours(0, 0, 0, 0); desde.setDate(desde.getDate() - dias + 1);
@@ -551,9 +551,8 @@ function pintar(animarGrafica = true) {
           tooltip: { displayColors: false, padding: 10, titleFont: { size: 13 }, bodyFont: { size: 16, weight: '600' },
                      callbacks: {
                        title: c => nombreDia(c[0].raw.x),
-                       label: c => kg(c.raw.real),
-                       footer: c => [c[0].raw.n > 1 ? 'media de ' + c[0].raw.n + ' pesadas' : '',
-                                     ventana ? 'tendencia ' + kg(c[0].raw.y) : ''].filter(Boolean).join('\n'),
+                       label: c => kg(c.raw.real) + (c.raw.n > 1 ? ' • ' + c.raw.n : ''),
+                       footer: c => ventana ? 'tendencia ' + kg(c[0].raw.y) : '',
                      } },
         },
       },
